@@ -1,0 +1,399 @@
+import 'package:flutter/material.dart';
+
+import '../models/device.dart';
+import '../data/mock_devices.dart';
+import '../theme/app_theme.dart';
+import '../widgets/summary_card.dart';
+
+/// Página responsável pelo gerenciamento dos
+/// dispositivos cadastrados no LinkView.
+class DevicesPage extends StatefulWidget {
+  /// Construtor da página de dispositivos.
+  const DevicesPage({super.key});
+
+  /// Cria o estado responsável pelo gerenciamento
+  /// da pesquisa e dos filtros da página.
+  @override
+  State<DevicesPage> createState() => _DevicesPageState();
+}
+
+class _DevicesPageState extends State<DevicesPage> {
+  // Controlador do campo de pesquisa.
+  final TextEditingController searchController = TextEditingController();
+
+  // Armazena o texto informado na pesquisa.
+  String searchQuery = '';
+
+  /// Retorna os dispositivos que correspondem à pesquisa.
+  ///
+  /// A pesquisa considera a identificação, localização
+  /// e país, ignorando diferenças entre letras
+  /// maiúsculas e minúsculas.
+  List<Device> get filteredDevices {
+    final String query = searchQuery.trim().toLowerCase();
+
+    return devices.where((device) {
+      final bool matchesId = device.id.toLowerCase().contains(query);
+
+      final bool matchesLocation = device.location.toLowerCase().contains(
+        query,
+      );
+
+      final bool matchesCountry = device.country.toLowerCase().contains(query);
+
+      return matchesId || matchesLocation || matchesCountry;
+    }).toList();
+  }
+
+  /// Constrói a estrutura principal da página.
+  ///
+  /// Organiza o cabeçalho, os indicadores
+  /// e a tabela de dispositivos cadastrados.
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppTheme.background,
+
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+
+          children: [
+            buildHeader(),
+
+            const SizedBox(height: 24),
+
+            buildIndicators(),
+
+            const SizedBox(height: 24),
+
+            buildDeviceTable(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Constrói o cabeçalho da página.
+  Widget buildHeader() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+
+      children: [
+        Text(
+          'Dispositivos',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.navy,
+          ),
+        ),
+
+        SizedBox(height: 8),
+
+        Text(
+          'Gerencie os dispositivos vinculados à sua conta.',
+          style: TextStyle(color: Colors.black54, fontSize: 14),
+        ),
+      ],
+    );
+  }
+
+  /// Calcula e apresenta os indicadores dos dispositivos.
+  ///
+  /// Contabiliza o total de dispositivos cadastrados,
+  /// bloqueados e desbloqueados.
+  Widget buildIndicators() {
+    final int total = devices.length;
+
+    final int locked = devices.where((device) => device.locked).length;
+
+    final int unlocked = total - locked;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double cardWidth = constraints.maxWidth >= 750
+            ? (constraints.maxWidth - 32) / 3
+            : constraints.maxWidth;
+
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+
+          children: [
+            SizedBox(
+              width: cardWidth,
+              child: SummaryCard(
+                title: 'Total de dispositivos',
+                value: total.toString(),
+                icon: Icons.inventory_2_outlined,
+                color: AppTheme.primary,
+              ),
+            ),
+
+            SizedBox(
+              width: cardWidth,
+              child: SummaryCard(
+                title: 'Bloqueados',
+                value: locked.toString(),
+                icon: Icons.lock_outline,
+                color: AppTheme.success,
+              ),
+            ),
+
+            SizedBox(
+              width: cardWidth,
+              child: SummaryCard(
+                title: 'Desbloqueados',
+                value: unlocked.toString(),
+                icon: Icons.lock_open_outlined,
+                color: AppTheme.warning,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Constrói a tabela de dispositivos cadastrados.
+  ///
+  /// Apresenta identificação, localização, coordenadas,
+  /// status da trava e ações disponíveis.
+  ///
+  /// /// Libera os recursos utilizados pelo controlador
+  /// de pesquisa quando a página é destruída.
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  Widget buildDeviceTable(BuildContext context) {
+    return Container(
+      width: double.infinity,
+
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.border),
+      ),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(20),
+
+            child: Text(
+              'Dispositivos cadastrados',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.navy,
+              ),
+            ),
+          ),
+
+          buildSearchBar(),
+
+          const Divider(height: 1),
+
+          // Permite rolagem horizontal em telas menores.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+
+                  child: DataTable(
+                    columnSpacing: 24,
+                    headingRowHeight: 55,
+                    dataRowMinHeight: 65,
+                    dataRowMaxHeight: 65,
+
+                    columns: const [
+                      DataColumn(label: Text('Identificação')),
+
+                      DataColumn(label: Text('Cidade')),
+
+                      DataColumn(label: Text('País')),
+
+                      DataColumn(label: Text('Latitude')),
+
+                      DataColumn(label: Text('Longitude')),
+
+                      DataColumn(label: Text('Status da trava')),
+
+                      DataColumn(label: Text('Ações')),
+                    ],
+
+                    // Gera as linhas utilizando os dispositivos filtrados.
+                    rows: filteredDevices.map((device) {
+                      return buildDeviceRow(context, device);
+                    }).toList(),
+                  ),
+                ),
+              );
+            },
+          ),
+
+          const Divider(height: 1),
+
+          Padding(
+            padding: const EdgeInsets.all(20),
+
+            child: Text(
+              'Exibindo ${filteredDevices.length} de '
+              '${devices.length} dispositivos',
+
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Constrói uma linha da tabela.
+  ///
+  /// Recebe um dispositivo e transforma seus atributos
+  /// em células para apresentação na interface.
+  DataRow buildDeviceRow(BuildContext context, Device device) {
+    return DataRow(
+      cells: [
+        DataCell(
+          Text(
+            device.id,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppTheme.navy,
+            ),
+          ),
+        ),
+
+        DataCell(Text(device.location)),
+
+        DataCell(Text(device.country)),
+
+        DataCell(Text(device.latitude.toStringAsFixed(3))),
+
+        DataCell(Text(device.longitude.toStringAsFixed(3))),
+
+        DataCell(buildLockStatus(device.locked)),
+
+        DataCell(
+          TextButton(
+            onPressed: () {
+              showDeviceDetails(context, device);
+            },
+
+            child: const Text('Detalhes'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Constrói o campo de pesquisa de dispositivos.
+  ///
+  /// Atualiza a tabela automaticamente sempre que
+  /// o usuário modifica o texto informado.
+  Widget buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.all(20),
+
+      child: TextField(
+        controller: searchController,
+
+        decoration: InputDecoration(
+          hintText: 'Pesquisar dispositivo...',
+
+          prefixIcon: const Icon(Icons.search, color: AppTheme.primary),
+
+          suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+
+                  // Limpa o campo e restaura a listagem.
+                  onPressed: () {
+                    searchController.clear();
+
+                    setState(() {
+                      searchQuery = '';
+                    });
+                  },
+                )
+              : null,
+
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+
+        // Atualiza a pesquisa a cada alteração.
+        onChanged: (value) {
+          setState(() {
+            searchQuery = value;
+          });
+        },
+      ),
+    );
+  }
+
+  /// Constrói o indicador visual do status da trava.
+  ///
+  /// Utiliza verde para dispositivos bloqueados
+  /// e laranja para dispositivos desbloqueados.
+  Widget buildLockStatus(bool locked) {
+    final Color color = locked ? AppTheme.success : AppTheme.warning;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+
+        children: [
+          Icon(
+            locked ? Icons.lock_outline : Icons.lock_open_outlined,
+
+            color: color,
+            size: 16,
+          ),
+
+          const SizedBox(width: 6),
+
+          Text(
+            locked ? 'Bloqueada' : 'Desbloqueada',
+
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Apresenta uma mensagem temporária ao selecionar
+  /// a opção de detalhes de um dispositivo.
+  ///
+  /// A visualização individual será implementada
+  /// em uma etapa posterior.
+  void showDeviceDetails(BuildContext context, Device device) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Dispositivo selecionado: ${device.id}')),
+    );
+  }
+}
