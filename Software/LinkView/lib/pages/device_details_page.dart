@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/device.dart';
 import '../theme/app_theme.dart';
+import '../stores/device_store.dart';
 
 // ==========================================
 // PAGE - DEVICE DETAILS
@@ -11,13 +12,46 @@ import '../theme/app_theme.dart';
 
 /// Página responsável pelo monitoramento individual
 /// de um dispositivo cadastrado no LinkView.
-class DeviceDetailsPage extends StatelessWidget {
-  // Dispositivo selecionado pelo usuário.
+/// Página de monitoramento individual do dispositivo.
+class DeviceDetailsPage extends StatefulWidget {
   final Device device;
 
-  /// Construtor responsável por receber o dispositivo
-  /// que será apresentado na página.
   const DeviceDetailsPage({super.key, required this.device});
+
+  @override
+  State<DeviceDetailsPage> createState() => _DeviceDetailsPageState();
+}
+
+class _DeviceDetailsPageState extends State<DeviceDetailsPage> {
+  // Gerenciamento centralizado dos dispositivos.
+  final DeviceStore deviceStore = DeviceStore.instance;
+
+  /// Consulta a versão atualizada do dispositivo.
+  Device get device =>
+      deviceStore.getDeviceById(widget.device.id) ?? widget.device;
+
+  /// Registra o listener ao iniciar a página.
+  @override
+  void initState() {
+    super.initState();
+
+    deviceStore.addListener(onDevicesChanged);
+  }
+
+  /// Atualiza a interface após alterações no Store.
+  void onDevicesChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// Remove o listener ao sair da página.
+  @override
+  void dispose() {
+    deviceStore.removeListener(onDevicesChanged);
+
+    super.dispose();
+  }
 
   /// Constrói a estrutura principal da página.
   @override
@@ -286,10 +320,95 @@ class DeviceDetailsPage extends StatelessWidget {
   // CONTROLE DA TRAVA
   // ==========================================
 
-  /// Apresenta a área destinada aos comandos
-  /// de bloqueio e desbloqueio do dispositivo.
+  /// Solicita a confirmação do usuário antes de
+  /// executar um comando de bloqueio ou desbloqueio.
+  Future<void> confirmLockStatus(bool locked) async {
+    final String action = locked ? 'bloquear' : 'desbloquear';
+
+    final String deviceId = device.id;
+
+    // Abre a janela de confirmação.
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+
+      // Impede o fechamento ao clicar fora da janela.
+      barrierDismissible: false,
+
+      builder: (dialogContext) {
+        return AlertDialog(
+          icon: const Icon(
+            Icons.warning_amber_rounded,
+            color: AppTheme.warning,
+            size: 40,
+          ),
+
+          title: Text(locked ? 'Confirmar bloqueio' : 'Confirmar desbloqueio'),
+
+          content: Text(
+            'Deseja realmente $action '
+            'o dispositivo $deviceId?\n\n'
+            'Esta operação será executada '
+            'em modo de simulação.',
+          ),
+
+          actions: [
+            // Cancela a operação.
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+
+              child: const Text('Cancelar'),
+            ),
+
+            // Confirma a operação.
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+
+              child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // Verifica se a página continua ativa.
+    if (!mounted) {
+      return;
+    }
+
+    // Executa o comando somente após a confirmação.
+    if (confirmed == true) {
+      changeLockStatus(locked);
+    }
+  }
+
+  /// Executa o comando simulado de alteração da trava.
+  void changeLockStatus(bool locked) {
+    final bool success = deviceStore.updateLockStatus(device.id, locked);
+
+    // Apresenta o resultado da operação.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: success ? AppTheme.success : AppTheme.error,
+
+        content: Text(
+          success
+              ? locked
+                    ? 'Dispositivo bloqueado com sucesso.'
+                    : 'Dispositivo desbloqueado com sucesso.'
+              : 'Não foi possível executar o comando.',
+        ),
+      ),
+    );
+  }
+
+  /// Constrói o painel de controle da trava.
   ///
-  /// Os comandos serão implementados na etapa 6.7.
+  /// Habilita somente os comandos compatíveis
+  /// com o estado atual do dispositivo.
   Widget buildControlPanel() {
     return buildPanel(
       title: 'Controle do dispositivo',
@@ -298,7 +417,7 @@ class DeviceDetailsPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Gerencie remotamente o estado da trava.',
+            'Gerencie o estado da trava do dispositivo.',
             style: TextStyle(color: Colors.black54),
           ),
 
@@ -307,16 +426,25 @@ class DeviceDetailsPage extends StatelessWidget {
           Wrap(
             spacing: 12,
             runSpacing: 12,
+
             children: [
+              // Habilitado quando a trava está aberta.
               ElevatedButton.icon(
-                onPressed: null,
+                onPressed: device.locked ? null : () => confirmLockStatus(true),
+
                 icon: const Icon(Icons.lock_outline),
+
                 label: const Text('Bloquear'),
               ),
 
+              // Habilitado quando a trava está fechada.
               OutlinedButton.icon(
-                onPressed: null,
+                onPressed: device.locked
+                    ? () => confirmLockStatus(false)
+                    : null,
+
                 icon: const Icon(Icons.lock_open_outlined),
+
                 label: const Text('Desbloquear'),
               ),
             ],
@@ -325,7 +453,7 @@ class DeviceDetailsPage extends StatelessWidget {
           const SizedBox(height: 16),
 
           const Text(
-            'Funcionalidade em desenvolvimento.',
+            'Modo de operação: simulação local.',
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
         ],

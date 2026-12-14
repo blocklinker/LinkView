@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/device.dart';
-import '../data/mock_devices.dart';
 import '../theme/app_theme.dart';
 import '../widgets/summary_card.dart';
 import 'device_details_page.dart';
+import '../stores/device_store.dart';
 
 /// Página responsável pelo gerenciamento dos
 /// dispositivos cadastrados no LinkView.
@@ -19,6 +19,12 @@ class DevicesPage extends StatefulWidget {
 }
 
 class _DevicesPageState extends State<DevicesPage> {
+  // Instância compartilhada do gerenciamento de dispositivos.
+  final DeviceStore deviceStore = DeviceStore.instance;
+
+  /// Retorna a lista atualizada dos dispositivos.
+  List<Device> get devices => deviceStore.devices;
+
   // Controlador do campo de pesquisa.
   final TextEditingController searchController = TextEditingController();
 
@@ -44,6 +50,25 @@ class _DevicesPageState extends State<DevicesPage> {
 
       return matchesId || matchesLocation || matchesCountry;
     }).toList();
+  }
+
+  /// Inicializa a página e registra o listener
+  /// responsável por acompanhar alterações nos dispositivos.
+  @override
+  void initState() {
+    super.initState();
+
+    deviceStore.addListener(onDevicesChanged);
+  }
+
+  /// Atualiza a interface quando os dados
+  /// dos dispositivos são modificados.
+  void onDevicesChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {});
   }
 
   /// Constrói a estrutura principal da página.
@@ -107,11 +132,12 @@ class _DevicesPageState extends State<DevicesPage> {
   /// Contabiliza o total de dispositivos cadastrados,
   /// bloqueados e desbloqueados.
   Widget buildIndicators() {
-    final int total = devices.length;
+    // Consulta os indicadores no gerenciamento centralizado.
+    final int total = deviceStore.totalDevices;
 
-    final int locked = devices.where((device) => device.locked).length;
+    final int locked = deviceStore.lockedDevices;
 
-    final int unlocked = total - locked;
+    final int unlocked = deviceStore.unlockedDevices;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -159,16 +185,14 @@ class _DevicesPageState extends State<DevicesPage> {
     );
   }
 
-  /// Constrói a tabela de dispositivos cadastrados.
-  ///
-  /// Apresenta identificação, localização, coordenadas,
-  /// status da trava e ações disponíveis.
-  ///
-  /// /// Libera os recursos utilizados pelo controlador
-  /// de pesquisa quando a página é destruída.
+  /// Remove o listener e libera os recursos
+  /// utilizados pela página de dispositivos.
   @override
   void dispose() {
+    deviceStore.removeListener(onDevicesChanged);
+
     searchController.dispose();
+
     super.dispose();
   }
 

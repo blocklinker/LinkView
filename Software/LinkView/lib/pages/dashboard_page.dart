@@ -3,7 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/device.dart';
-import '../data/mock_devices.dart';
+
 import 'login_page.dart';
 import 'devices_page.dart';
 
@@ -11,6 +11,7 @@ import '../widgets/summary_card.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/map_panel.dart';
 import '../widgets/device_panel.dart';
+import '../stores/device_store.dart';
 
 /// Representa a tela principal de monitoramento do LinkView.
 ///
@@ -31,12 +32,50 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   int selectedIndex = 0;
 
+  // Instância compartilhada do gerenciamento de dispositivos.
+  final DeviceStore deviceStore = DeviceStore.instance;
+
+  /// Retorna a lista atualizada dos dispositivos
+  /// armazenados no gerenciamento centralizado.
+  List<Device> get devices => deviceStore.devices;
+
   // Armazena a página atualmente selecionada no menu.
   String activePage = 'Dashboard';
 
   final MapController mapController = MapController();
 
   Device get selectedDevice => devices[selectedIndex];
+
+  /// Remove o listener e libera os recursos
+  /// utilizados pelo Dashboard ao encerrar a página.
+  @override
+  void dispose() {
+    deviceStore.removeListener(onDevicesChanged);
+
+    mapController.dispose();
+
+    super.dispose();
+  }
+
+  /// Inicializa o Dashboard e registra o listener
+  /// responsável por acompanhar as alterações
+  /// realizadas no DeviceStore.
+  @override
+  void initState() {
+    super.initState();
+
+    deviceStore.addListener(onDevicesChanged);
+  }
+
+  /// Atualiza a interface sempre que os dados
+  /// dos dispositivos forem modificados no Store.
+  void onDevicesChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {});
+  }
 
   /// Retorna o conteúdo correspondente à página
   /// selecionada no menu lateral.
@@ -251,8 +290,10 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget summaryCards() {
-    final lockedCount = devices.where((d) => d.locked).length;
-    final unlockedCount = devices.length - lockedCount;
+    // Consulta os indicadores diretamente no DeviceStore.
+    final int lockedCount = deviceStore.lockedDevices;
+
+    final int unlockedCount = deviceStore.unlockedDevices;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -268,7 +309,7 @@ class _DashboardPageState extends State<DashboardPage> {
           children: [
             summaryCard(
               'Dispositivos',
-              '${devices.length}',
+              '${deviceStore.totalDevices}',
               Icons.inventory_2_outlined,
               const Color(0xFF126B83),
             ),

@@ -1,4 +1,3 @@
-
 // ==========================================
 // MODEL - DEVICE
 // ==========================================
@@ -32,4 +31,18 @@ class Device {
     required this.longitude,
     required this.locked,
   });
+
+  /// Cria uma cópia do dispositivo, permitindo
+  /// atualizar o estado da trava sem modificar
+  /// diretamente o objeto original.
+  Device copyWith({bool? locked}) {
+    return Device(
+      id: id,
+      location: location,
+      country: country,
+      latitude: latitude,
+      longitude: longitude,
+      locked: locked ?? this.locked,
+    );
+  }
 }
