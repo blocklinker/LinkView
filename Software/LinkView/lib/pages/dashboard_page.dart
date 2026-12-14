@@ -43,10 +43,11 @@ class _DashboardPageState extends State<DashboardPage> {
   ///
   /// As funcionalidades ainda não implementadas
   /// apresentam uma mensagem temporária.
+  /// Retorna o conteúdo da página selecionada no menu.
   Widget pageContent(bool wide) {
     switch (activePage) {
       case 'Dashboard':
-        return pageContent(wide);
+        return dashboardContent(wide);
 
       case 'Dispositivos':
         return const DevicesPage();
@@ -89,76 +90,141 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  /// Constrói a estrutura principal da plataforma.
+  ///
+  /// Organiza a barra superior, o menu de navegação
+  /// e o conteúdo da página selecionada.
   @override
   Widget build(BuildContext context) {
+    final bool showSidebar = MediaQuery.sizeOf(context).width >= 1000;
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF102F40),
         foregroundColor: Colors.white,
+
         title: const Row(
           children: [
             Icon(Icons.location_on_rounded, color: Color(0xFF38C5D9)),
+
             SizedBox(width: 10),
+
             Text('LinkView', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
+
         actions: [
-          const Center(child: Text('Cliente', style: TextStyle(fontSize: 14))),
+          const Center(child: Text('Cliente')),
+
           const SizedBox(width: 18),
+
           IconButton(
             tooltip: 'Sair',
             onPressed: logout,
             icon: const Icon(Icons.logout),
           ),
+
           const SizedBox(width: 10),
         ],
       ),
 
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 850;
+      // Menu lateral recolhível para telas menores.
+      drawer: showSidebar
+          ? null
+          : Drawer(
+              child: Sidebar(
+                activePage: activePage,
 
-          if (wide) {
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                onNavigate: (page) {
+                  Navigator.pop(context);
+                  navigateTo(page);
+                },
+
+                onLogout: () {
+                  Navigator.pop(context);
+                  logout();
+                },
+              ),
+            ),
+
+      // Estrutura principal da plataforma.
+      body: Row(
+        children: [
+          // Exibe o menu lateral em computadores.
+          if (showSidebar) sidebar(),
+
+          // Exibe o conteúdo da página selecionada.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final bool wide = constraints.maxWidth >= 850;
+
+                return pageContent(wide);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Organiza o conteúdo do Dashboard conforme
+  /// a largura disponível na tela.
+  Widget dashboardContent(bool wide) {
+    // Layout para computadores.
+    if (wide) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            dashboardTitle(),
+
+            const SizedBox(height: 20),
+
+            summaryCards(),
+
+            const SizedBox(height: 20),
+
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  dashboardTitle(),
-                  const SizedBox(height: 20),
-                  summaryCards(),
-                  const SizedBox(height: 20),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 7, child: mapPanel()),
-                        const SizedBox(width: 20),
-                        Expanded(flex: 3, child: devicePanel()),
-                      ],
-                    ),
-                  ),
+                  Expanded(flex: 7, child: mapPanel()),
+
+                  const SizedBox(width: 20),
+
+                  Expanded(flex: 3, child: devicePanel()),
                 ],
               ),
-            );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                dashboardTitle(),
-                const SizedBox(height: 16),
-                summaryCards(),
-                const SizedBox(height: 16),
-                SizedBox(height: 400, child: mapPanel()),
-                const SizedBox(height: 16),
-                SizedBox(height: 400, child: devicePanel()),
-              ],
             ),
-          );
-        },
+          ],
+        ),
+      );
+    }
+
+    // Layout para telas menores.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(14),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          dashboardTitle(),
+
+          const SizedBox(height: 16),
+
+          summaryCards(),
+
+          const SizedBox(height: 16),
+
+          SizedBox(height: 400, child: mapPanel()),
+
+          const SizedBox(height: 16),
+
+          SizedBox(height: 400, child: devicePanel()),
+        ],
       ),
     );
   }

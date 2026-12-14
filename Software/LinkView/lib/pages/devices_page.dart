@@ -4,6 +4,7 @@ import '../models/device.dart';
 import '../data/mock_devices.dart';
 import '../theme/app_theme.dart';
 import '../widgets/summary_card.dart';
+import 'device_details_page.dart';
 
 /// Página responsável pelo gerenciamento dos
 /// dispositivos cadastrados no LinkView.
@@ -219,18 +220,12 @@ class _DevicesPageState extends State<DevicesPage> {
 
                     columns: const [
                       DataColumn(label: Text('Identificação')),
-
-                      DataColumn(label: Text('Cidade')),
-
-                      DataColumn(label: Text('País')),
-
-                      DataColumn(label: Text('Latitude')),
-
-                      DataColumn(label: Text('Longitude')),
-
-                      DataColumn(label: Text('Status da trava')),
-
                       DataColumn(label: Text('Ações')),
+                      DataColumn(label: Text('Cidade')),
+                      DataColumn(label: Text('País')),
+                      DataColumn(label: Text('Latitude')),
+                      DataColumn(label: Text('Longitude')),
+                      DataColumn(label: Text('Status da trava')),
                     ],
 
                     // Gera as linhas utilizando os dispositivos filtrados.
@@ -260,13 +255,14 @@ class _DevicesPageState extends State<DevicesPage> {
     );
   }
 
-  /// Constrói uma linha da tabela.
+  /// Constrói uma linha da tabela de dispositivos.
   ///
-  /// Recebe um dispositivo e transforma seus atributos
-  /// em células para apresentação na interface.
+  /// Apresenta a identificação, botão de detalhes,
+  /// localização geográfica e status da trava.
   DataRow buildDeviceRow(BuildContext context, Device device) {
     return DataRow(
       cells: [
+        // Identificação do dispositivo.
         DataCell(
           Text(
             device.id,
@@ -277,6 +273,20 @@ class _DevicesPageState extends State<DevicesPage> {
           ),
         ),
 
+        // Botão de acesso ao monitoramento individual.
+        DataCell(
+          OutlinedButton.icon(
+            onPressed: () {
+              showDeviceDetails(context, device);
+            },
+
+            icon: const Icon(Icons.visibility_outlined, size: 18),
+
+            label: const Text('Detalhes'),
+          ),
+        ),
+
+        // Informações geográficas.
         DataCell(Text(device.location)),
 
         DataCell(Text(device.country)),
@@ -285,17 +295,8 @@ class _DevicesPageState extends State<DevicesPage> {
 
         DataCell(Text(device.longitude.toStringAsFixed(3))),
 
+        // Estado atual da trava.
         DataCell(buildLockStatus(device.locked)),
-
-        DataCell(
-          TextButton(
-            onPressed: () {
-              showDeviceDetails(context, device);
-            },
-
-            child: const Text('Detalhes'),
-          ),
-        ),
       ],
     );
   }
@@ -386,14 +387,15 @@ class _DevicesPageState extends State<DevicesPage> {
     );
   }
 
-  /// Apresenta uma mensagem temporária ao selecionar
-  /// a opção de detalhes de um dispositivo.
-  ///
-  /// A visualização individual será implementada
-  /// em uma etapa posterior.
+  /// Abre a página de monitoramento individual
+  /// do dispositivo selecionado pelo usuário.
   void showDeviceDetails(BuildContext context, Device device) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Dispositivo selecionado: ${device.id}')),
+    Navigator.push(
+      context,
+
+      MaterialPageRoute(
+        builder: (context) => DeviceDetailsPage(device: device),
+      ),
     );
   }
 }
